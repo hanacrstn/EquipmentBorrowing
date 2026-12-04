@@ -1,4 +1,4 @@
-﻿using EquipmentBorrowing.Domain;
+using EquipmentBorrowing.Domain;
 
 namespace EquipmentBorrowing.Application.Services;
 
@@ -16,7 +16,7 @@ public sealed record ItemRow(int Id, uint Version, string Code, string Name,
 }
 
 public sealed record LoanRow(Guid Id, string Student, string Number, string Item, string Code,
-    DateOnly Checkout, DateOnly Due, BorrowingStatus Status, DateOnly? Returned)
+    DateOnly Checkout, DateOnly Due, BorrowingStatus Status, DateOnly? Returned, int StudentId = 0, int EquipmentId = 0)
 {
     public override string ToString() =>
         $"{Number} {Student} | {Code} {Item} | {Checkout:yyyy-MM-dd} → {Due:yyyy-MM-dd}" +
@@ -28,11 +28,14 @@ public enum LoanSort { Checkout, Due }
 
 public sealed record LoanCriteria(string? Text = null, LoanStatusFilter Status = LoanStatusFilter.All,
     LoanSort Sort = LoanSort.Checkout, bool Descending = true,
-    int? StudentId = null, int? EquipmentId = null);
+    int? StudentId = null, int? EquipmentId = null, Guid? BorrowingId = null);
 
-public sealed class Lab4Problem(string message, bool refresh = false, bool unknown = false)
+public enum Lab4Error { Invalid, Missing, Conflict, Persistence }
+
+public sealed class Lab4Problem(string message, bool refresh = false, bool unknown = false, Lab4Error kind = Lab4Error.Invalid)
     : Exception(message)
 {
+    public Lab4Error Kind { get; } = kind;
     public bool Refresh { get; } = refresh;
     public bool Unknown { get; } = unknown;
 }
@@ -42,7 +45,7 @@ public interface ILab4Repository
     Task<IReadOnlyList<StudentRow>> StudentsAsync();
     Task<IReadOnlyList<ItemRow>> EquipmentAsync(bool availableOnly);
     Task<IReadOnlyList<LoanRow>> LoansAsync(LoanCriteria criteria);
-    Task<string> WriteAsync(Func<ILab4WriteSession, Task<string>> action);
+    Task<T> WriteAsync<T>(Func<ILab4WriteSession, Task<T>> action);
 }
 
 public interface ILab4WriteSession

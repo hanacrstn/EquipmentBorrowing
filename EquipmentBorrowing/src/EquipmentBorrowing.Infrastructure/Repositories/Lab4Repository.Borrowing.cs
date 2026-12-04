@@ -11,11 +11,11 @@ public sealed partial class Lab4Repository
 		{
 			if (criteria.StudentId is int studentId &&
 				!await db.Students.AnyAsync(s => s.Id == studentId))
-				throw new Lab4Problem("Student no longer exists. Refresh and reselect.");
+				throw new Lab4Problem("Student no longer exists. Refresh and reselect.", kind: Lab4Error.Missing);
 
 			if (criteria.EquipmentId is int equipmentId &&
 				!await db.Equipment.AnyAsync(e => e.Id == equipmentId))
-				throw new Lab4Problem("Equipment no longer exists. Refresh and reselect.");
+				throw new Lab4Problem("Equipment no longer exists. Refresh and reselect.", kind: Lab4Error.Missing);
 
 			var query = from loan in db.Borrowings.AsNoTracking()
 						join student in db.Students.AsNoTracking() on loan.StudentId equals student.Id
@@ -26,6 +26,8 @@ public sealed partial class Lab4Repository
 				query = query.Where(r => r.Loan.StudentId == selectedStudent);
 			if (criteria.EquipmentId is int selectedItem)
 				query = query.Where(r => r.Loan.EquipmentId == selectedItem);
+			if (criteria.BorrowingId is Guid borrowingId)
+				query = query.Where(r => r.Loan.Id == borrowingId);
 			if (criteria.Status == LoanStatusFilter.Active)
 				query = query.Where(r => r.Loan.Status == BorrowingStatus.Active);
 			if (criteria.Status == LoanStatusFilter.Returned)
@@ -51,7 +53,7 @@ public sealed partial class Lab4Repository
 			return await ordered.ThenBy(r => r.Loan.Id)
 				.Select(r => new LoanRow(r.Loan.Id, r.Student.Name, r.Student.StudentNumber,
 					r.Item.Name, r.Item.Identifier, r.Loan.DateBorrowed, r.Loan.ExpectedReturnDate,
-					r.Loan.Status, r.Loan.ActualReturnDate)).ToListAsync();
+					r.Loan.Status, r.Loan.ActualReturnDate, r.Loan.StudentId, r.Loan.EquipmentId)).ToListAsync();
 		});
 
 	private sealed partial class Session
