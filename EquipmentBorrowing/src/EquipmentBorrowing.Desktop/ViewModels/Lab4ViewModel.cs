@@ -1,4 +1,5 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using EquipmentBorrowing.Desktop.Services;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EquipmentBorrowing.Application.Services;
 using System;
@@ -10,9 +11,9 @@ namespace EquipmentBorrowing.Desktop.ViewModels;
 
 public sealed partial class Lab4ViewModel : ObservableObject
 {
-    private readonly Lab4Service service;
+    private readonly EquipmentBorrowingApiClient service;
 
-    public Lab4ViewModel(Lab4Service service) => this.service = service;
+    public Lab4ViewModel(EquipmentBorrowingApiClient service) => this.service = service;
 
     [ObservableProperty] private IReadOnlyList<StudentRow> students = Array.Empty<StudentRow>();
     [ObservableProperty] private IReadOnlyList<ItemRow> items = Array.Empty<ItemRow>();
