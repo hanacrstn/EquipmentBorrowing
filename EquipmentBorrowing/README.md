@@ -1,3 +1,35 @@
+## Laboratory Activity 5
+
+**Team:** Wendell Hope Pasquil and Hannah Christine Rapal.
+
+Lab 5 adds an ASP.NET Core API and moves Avalonia data access to HTTP. PostgreSQL and EF Core run behind the API. The existing Lab 4 migration creates the schema. See the [API contract](docs/lab5/api-contract.md), [baseline](docs/lab5/baseline.md) and [acceptance record](docs/lab5/acceptance.md).
+
+### Run locally
+
+1. Open PowerShell in the folder containing `EquipmentBorrowing.slnx`. Set `EQUIPMENT_BORROWING_DB` to your local PostgreSQL connection string in this terminal. Keep credentials out of Git.
+2. Run the build and update the selected database. Start the API and leave that terminal open.
+
+```powershell
+dotnet build
+dotnet ef database update --project src/EquipmentBorrowing.Infrastructure --startup-project src/EquipmentBorrowing.Api
+dotnet run --project src/EquipmentBorrowing.Api --no-launch-profile --urls http://localhost:5085
+```
+
+3. Open a second PowerShell window in the solution folder and launch the Desktop.
+
+```powershell
+$env:EQUIPMENT_BORROWING_API_URL = 'http://localhost:5085'
+dotnet run --project src/EquipmentBorrowing.Desktop
+```
+
+4. With the API started, open `http://localhost:5085/openapi/v1.json` for the machine-readable contract.
+5. For acceptance, create and migrate the separate `equipment_borrowing_lab5_test` database, then run `docs/lab5/reset-test-data.sql` with psql against it. The reset clears the three application tables only on that disposable database. The paired fault install and removal scripts support the T05 rollback check.
+
+The Desktop client sends requests to `ApiEndpoints.cs`. Application services coordinate validation and issue/return. The infrastructure repository creates a context per operation. Its transaction lock serializes competing writes, and a batch commits together. The API distinguishes a known database failure from an unknown commit outcome. Desktop displays connection failures separately from HTTP server errors. For unknown commit outcomes, reload and verify state before retrying.
+
+**Acknowledgement:** ChatGPT assisted with implementation, verification and documentation.
+
+
 # Equipment Borrowing System
 ### Pair:
 2024301733 - Pasquil, Wendell Hope C
