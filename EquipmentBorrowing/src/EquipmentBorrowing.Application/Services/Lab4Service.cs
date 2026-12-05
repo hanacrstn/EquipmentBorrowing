@@ -1,4 +1,4 @@
-﻿using EquipmentBorrowing.Domain;
+using EquipmentBorrowing.Domain;
 
 namespace EquipmentBorrowing.Application.Services;
 
@@ -11,7 +11,11 @@ public sealed partial class Lab4Service
     public Task<IReadOnlyList<ItemRow>> EquipmentAsync(bool onlyAvailable = false) =>
         repository.EquipmentAsync(onlyAvailable);
 
-    public Task<string> SaveStudentAsync(StudentRow? selected, string? numberInput,
+    public async Task<string> SaveStudentAsync(StudentRow? selected, string? numberInput, string? nameInput,
+        string? contactInput, bool? allowed = null) =>
+        $"Saved student {(await SaveStudentRecordAsync(selected, numberInput, nameInput, contactInput, allowed)).StudentNumber}.";
+
+    public Task<Student> SaveStudentRecordAsync(StudentRow? selected, string? numberInput,
         string? nameInput, string? contactInput, bool? allowed = null)
     {
         var number = Required(numberInput, "Student number");
@@ -25,9 +29,12 @@ public sealed partial class Lab4Service
         {
             var student = selected is null ? null : await CurrentStudentAsync(session, selected);
             if (await session.NumberTakenAsync(number, selected?.Id))
-                throw new Lab4Problem("That student number already exists.");
+                throw new Lab4Problem("That student number already exists.", kind: Lab4Error.Conflict);
             if (student is null)
-                session.AddStudent(new Student(number, name, contact));
+            {
+                student = new Student(number, name, contact);
+                session.AddStudent(student);
+            }
             else
             {
                 student.ChangeDetails(number, name, contact);
@@ -37,11 +44,14 @@ public sealed partial class Lab4Service
                     student.Suspend();
             }
 
-            return $"Saved student {number}.";
+            return student;
         });
     }
 
-    public Task<string> SetEligibilityAsync(StudentRow? selected, bool allowed)
+    public async Task<string> SetEligibilityAsync(StudentRow? selected, bool allowed) =>
+        (await SetEligibilityRecordAsync(selected, allowed)).IsAllowedToBorrow ? "Student is now eligible." : "Student is now restricted.";
+
+    public Task<Student> SetEligibilityRecordAsync(StudentRow? selected, bool allowed)
     {
         if (selected is null)
             throw new Lab4Problem("Select a student first.");
@@ -50,16 +60,20 @@ public sealed partial class Lab4Service
         {
             var student = await CurrentStudentAsync(session, selected);
             if (student.IsAllowedToBorrow == allowed)
-                return allowed ? "Student is already eligible." : "Student is already restricted.";
+                return student;
             if (allowed)
                 student.Reinstate();
             else
                 student.Suspend();
-            return allowed ? "Student is now eligible." : "Student is now restricted.";
+            return student;
         });
     }
 
-    public Task<string> SaveEquipmentAsync(ItemRow? selected, string? codeInput,
+    public async Task<string> SaveEquipmentAsync(ItemRow? selected, string? codeInput, string? nameInput,
+        string? descriptionInput) =>
+        $"Saved equipment {(await SaveEquipmentRecordAsync(selected, codeInput, nameInput, descriptionInput)).Identifier}.";
+
+    public Task<Equipment> SaveEquipmentRecordAsync(ItemRow? selected, string? codeInput,
         string? nameInput, string? descriptionInput)
     {
         var code = Required(codeInput, "Equipment identifier");
@@ -69,24 +83,31 @@ public sealed partial class Lab4Service
         return repository.WriteAsync(async session =>
         {
             var item = selected is null ? null : await session.ItemAsync(selected.Id);
-            if (selected is not null && (item is null || item.Version != selected.Version))
-                throw new Lab4Problem("That item changed or is missing. Select it again.", refresh: true);
+            if (selected is not null && item is null)
+                throw new Lab4Problem("Equipment no longer exists.", kind: Lab4Error.Missing);
+            if (selected is not null && item!.Version != selected.Version)
+                throw new Lab4Problem("That item changed or is missing. Select it again.", refresh: true, kind: Lab4Error.Conflict);
             if (await session.CodeTakenAsync(code, selected?.Id))
-                throw new Lab4Problem("That equipment identifier already exists.");
+                throw new Lab4Problem("That equipment identifier already exists.", kind: Lab4Error.Conflict);
             if (item is null)
-                session.AddItem(new Equipment(code, name, description));
+            {
+                item = new Equipment(code, name, description);
+                session.AddItem(item);
+            }
             else
                 item.ChangeDetails(code, name, description);
 
-            return $"Saved equipment {code}.";
+            return item;
         });
     }
 
     private static async Task<Student> CurrentStudentAsync(ILab4WriteSession session, StudentRow selected)
     {
         var student = await session.StudentAsync(selected.Id);
-        if (student is null || student.Version != selected.Version)
-            throw new Lab4Problem("That student changed or is missing. Select again.", refresh: true);
+        if (student is null)
+            throw new Lab4Problem("Student no longer exists.", kind: Lab4Error.Missing);
+        if (student.Version != selected.Version)
+            throw new Lab4Problem("That student changed or is missing. Select again.", refresh: true, kind: Lab4Error.Conflict);
         return student;
     }
 

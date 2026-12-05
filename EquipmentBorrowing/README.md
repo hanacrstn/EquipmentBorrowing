@@ -1,165 +1,109 @@
-# Equipment Borrowing System
-### Pair:
-2024301733 - Pasquil, Wendell Hope C
-2024300570 -  Rapal, Hannah Christine C.
-
-## LABORATORY ACTIVITY 1 DOCUMENTATION
-
-### 1. Solution Structure
-- **Domain** – Core business concepts (Student, Equipment, Borrowing, BorrowingStatus) and the
-  rules that belong to a single concept (e.g. equipment cannot be marked borrowed twice).
-- **Application** – Use cases/orchestration (e.g. BorrowEquipmentService) and the repository
-  interfaces (contracts) the use cases depend on.
-- **Infrastructure** – Concrete, swappable implementations of those contracts. Currently
-  in-memory; could become SQLite/PostgreSQL/file-based later without changing Domain or
-  Application.
-- **Tests** – Automated verification of domain rules and application service behavior.
-
-**Development approach:** this solution was built domain-by-domain — Student was completed
-end-to-end (domain class, repository interface, in-memory repository) before Equipment was
-started, and Equipment was completed end-to-end before Borrowing. BorrowEquipmentService was
-implemented last, as the point where all three domain concepts come together, rather than
-building every layer across all concepts before any of them worked.
-
-### 2. Dependency Direction
-
-    ConsoleDemo (composition root / future Avalonia UI)
-              |
-              v
-         Application
-           |      ^
-           v      |
-         Domain   |
-                  |
-         Infrastructure
-
-Domain depends on nothing. Application depends only on Domain. Infrastructure depends on
-Domain and Application (it implements Application's interfaces). The composition root
-(ConsoleDemo today, later the UI) is the only place that knows about Infrastructure directly.
-
-### 3. Use Case Mapping
-
-Actor: Student
-Use Case: Borrow Equipment
-Application Service: BorrowEquipmentService
-Domain Objects Used: Student, Equipment, Borrowing, BorrowingStatus
-Repository Interfaces Used: IStudentRepository, IEquipmentRepository, IBorrowingRepository
-Infrastructure Implementations Used: InMemoryStudentRepository, InMemoryEquipmentRepository,
-InMemoryBorrowingRepository
-
-### 4. Reflection
-
-1. **Why depend on a repository interface instead of a database implementation directly?**
-   Because the service's job is business logic, not data access technology. Depending on an
-   interface means the service can be tested with fakes, and the storage technology can change
-   without touching a single line of the service.
-
-2. **Which parts could remain unchanged if SQLite were added later?**
-   Domain and Application in their entirety — only Infrastructure would gain a new
-   SqliteEquipmentRepository (etc.), and the composition root would swap which concrete class
-   it hands to the service constructor.
-
-3. **Which project would eventually contain Avalonia Views?**
-   A new UI project (e.g. EquipmentBorrowing.Desktop) that references Application (to call
-   services) — it would replace/extend today's ConsoleDemo as the composition root.
-
-4. **Should an Avalonia button directly execute database queries? Why or why not?**
-   No. That would collapse all the layering above: the UI would become coupled to a specific
-   storage technology and business rules would leak into UI event handlers, making the rules
-   untestable and unreusable from any other entry point (e.g. a future API).
-
-5. **What represents the actual business operation requested by the actor?**
-   BorrowEquipmentService.ExecuteAsync — everything else (Domain, repositories) exists only to
-   support that one orchestrated operation.
+# Equipment Borrowing System Documentation
+## **Laboratory Activities:** 5, 4, 3, 2, & 1
+## **Pair:** Wendell Hope Pasquil & Hannah Christine Rapal - BSIT3C
 
 
 ----------
 
 
-## LABORATORY ACTIVITY 2 DOCUMENTATION
+## LABORATORY ACTIVITY 5
+**Pair:** Wendell Hope Pasquil and Hannah Christine Rapal.
 
-EquipmentBorrowing.Desktop is the presentation layer added on top of the Laboratory
-Activity 1 architecture. It contains Views (XAML), ViewModels, and the application's
-composition root (App.axaml.cs). It references Application and Infrastructure, but
-Domain and Application remain fully independent of Avalonia.Neither project
-references any Avalonia package.
+Lab 5 adds an ASP.NET Core API and moves Avalonia data access to HTTP. PostgreSQL and EF Core run behind the API. The existing Lab 4 migration creates the schema. See the [API contract](docs/lab5/api-contract.md), [baseline](docs/lab5/baseline.md) and [acceptance record](docs/lab5/acceptance.md).
 
-### Updated Architecture
+### Run locally
 
-    Avalonia View
-          |
-          | Binding / Command
-          v
-      ViewModel
-          |
-          | Application Operation
-          v
-    Application Service
-          |
-          +---------> Domain
-          |
-          v
-    Repository Interface
-          ^
-          |
-    Infrastructure Implementation
+1. Open PowerShell in the folder containing `EquipmentBorrowing.slnx`. Set `EQUIPMENT_BORROWING_DB` to your local PostgreSQL connection string in this terminal. Keep credentials out of Git.
+2. Run the build and update the selected database. Start the API and leave that terminal open.
 
-### Borrow Equipment Flow
+```powershell
+dotnet build
+dotnet ef database update --project src/EquipmentBorrowing.Infrastructure --startup-project src/EquipmentBorrowing.Api
+dotnet run --project src/EquipmentBorrowing.Api --no-launch-profile --urls http://localhost:5085
+```
 
-The user selects a student and equipment on the Equipment view and presses "Borrow
-Equipment." This triggers EquipmentViewModel's BorrowCommand, which collects the
-selected student, equipment, and return date and calls
-BorrowEquipmentService.ExecuteAsync; the same service built in Laboratory Activity 1,
-unmodified. The service checks all six borrowing rules against the repositories and
-returns a BorrowingResult. The ViewModel reads that result and updates StatusMessage
-and reloads the equipment list; it never evaluates the rules itself.
+3. Open a second PowerShell window in the solution folder and launch the Desktop.
 
-### Return Equipment Flow
+```powershell
+$env:EQUIPMENT_BORROWING_API_URL = 'http://localhost:5085'
+dotnet run --project src/EquipmentBorrowing.Desktop
+```
 
-The user selects an active borrowing on the Borrowings view and presses "Return
-Equipment." BorrowingsViewModel's ReturnCommand calls ReturnEquipmentService.ExecuteAsync
-with the selected borrowing's student and equipment ids. The service locates the active
-borrowing, marks it returned, marks the equipment available again, and persists both
-changes through their repositories. The ViewModel then reloads both the borrowings list
-and (indirectly, on next visit) the equipment list to reflect the updated state.
+4. With the API started, open `http://localhost:5085/openapi/v1.json` for the machine-readable contract.
+5. For acceptance, create and migrate the separate `equipment_borrowing_lab5_test` database, then run `docs/lab5/reset-test-data.sql` with psql against it. The reset clears the three application tables only on that disposable database. The paired fault install and removal scripts support the T05 rollback check.
 
-### Architectural Reflection
+The Desktop client sends requests to `ApiEndpoints.cs`. Application services coordinate validation and issue/return. The infrastructure repository creates a context per operation. Its transaction lock serializes competing writes, and a batch commits together. The API distinguishes a known database failure from an unknown commit outcome. Desktop displays connection failures separately from HTTP server errors. For unknown commit outcomes, reload and verify state before retrying.
 
-1. **Why should the View not call a repository directly?**
-   The View only knows how to display and collect data — it has no way to judge whether
-   an operation is valid. Calling a repository directly would let the interface bypass
-   every business rule the Application layer exists to enforce.
-
-2. **Why should business rules not be implemented in the ViewModel?**
-   The ViewModel's job is presentation state and coordination, not decision-making.
-   Rules living in two places (Application and ViewModel) would drift out of sync, and
-   any other future entry point (a web API, a different UI) would have to duplicate them.
-
-3. **What is the responsibility of the ViewModel?**
-   Holding presentation state, exposing observable properties and commands, performing
-   input-shape validation, and forwarding valid requests to Application services —
-   nothing more.
-
-4. **Why can the existing Application layer work without knowing Avalonia is being used?**
-   Application depends only on Domain and on its own repository interfaces, both of
-   which are UI-agnostic. Avalonia is a detail of how input is collected and results are
-   displayed, not a detail the business logic needs to know about.
-
-5. **What advantage comes from registering dependencies in one composition point?**
-   Every concrete implementation is chosen in exactly one place. Swapping in-memory
-   repositories for something else later means changing App.axaml.cs, not every
-   ViewModel that happens to use them.
-
-6. **If SQLite replaced the in-memory repository later, what stays unchanged?**
-   Every View, every ViewModel, and every Application service. Only the Infrastructure
-   project gains new repository implementations, and the composition root registers
-   those instead — the same story as Laboratory Activity 1's reflection answer #2.
+**Acknowledgement:** ChatGPT assisted with implementation, verification and documentation.
 
 
-   ----------
+----------
 
 
-## LABORATORY ACTIVITY 3 DOCUMENTATION
+## LABORATORY ACTIVITY 4
+
+The Avalonia desktop app uses PostgreSQL for the equipment catalog, student and equipment management, single and batch checkout, returns, and borrowing search and history.
+
+### 1. Prerequisites
+
+- Windows, .NET 10 SDK, and Git. Visual Studio is optional when using the CLI.
+- Local PostgreSQL with the server running. pgAdmin can be used to create the database, inspect records, and collect evidence.
+- EF CLI 10.0.12. Run `dotnet ef --version`. For a fresh install, run `dotnet tool install --global dotnet-ef --version 10.0.12`. If an older global tool is installed, use `dotnet tool update --global dotnet-ef --version 10.0.12`.
+
+### 2. Configure the local database
+
+1. In pgAdmin, create a login role `lab4_app` with a local password and **Can login?** enabled. Create `equipment_borrowing_lab4` with that role as owner. The examples use localhost and port 5432.
+2. Open PowerShell in the folder with `EquipmentBorrowing.slnx`. Run this block and enter the role’s password when prompted. Keep passwords and configured connection strings out of Git and screenshots.
+
+```powershell
+$credential = Get-Credential -UserName lab4_app -Message 'Local PostgreSQL login'
+$builder = [System.Data.Common.DbConnectionStringBuilder]::new()
+$builder['Host'] = 'localhost'
+$builder['Port'] = 5432
+$builder['Database'] = 'equipment_borrowing_lab4'
+$builder['Username'] = $credential.UserName
+$builder['Password'] = $credential.GetNetworkCredential().Password
+$env:EQUIPMENT_BORROWING_DB = $builder.ConnectionString
+```
+
+3. Keep this terminal open for the remaining commands. Repeat the configuration in each new terminal that needs to run the app or EF CLI.
+
+### 3. Build, migrate, and run
+
+```powershell
+dotnet restore
+dotnet build
+dotnet ef database update --project src/EquipmentBorrowing.Infrastructure --startup-project src/EquipmentBorrowing.Desktop
+```
+
+1. In pgAdmin, refresh **Schemas → public → Tables** under `equipment_borrowing_lab4`. Confirm the three application tables and `__EFMigrationsHistory` are present.
+2. Optional initial data. Open a Query Tool on `equipment_borrowing_lab4` and run [lab4-seed.sql](docs/lab4-seed.sql). The script skips records whose normalized identifiers already exist. You can also register records in the app.
+3. Launch the app from the configured PowerShell terminal.
+
+```powershell
+dotnet run --project src/EquipmentBorrowing.Desktop/EquipmentBorrowing.Desktop.csproj
+```
+
+If the catalog shows a database load failure, confirm PostgreSQL is running, the details above match your local database, and `Test-Path Env:EQUIPMENT_BORROWING_DB` returns `True` in the launching terminal. Verify the existing rows in pgAdmin before changing setup or sample data.
+
+### 4. Architecture and integrity
+
+- **Layering** follows Avalonia View → MVVM ViewModel → `Lab4Service` → repository interfaces → `Lab4Repository` and EF Core → PostgreSQL. The ViewModels run commands and present status. Startup registers the context factory in `App.axaml.cs`.
+- **Context lifetime** uses a new asynchronously disposed context per repository read or write. The long-lived Desktop ViewModel and repository share a factory. Listing and history queries await database work.
+- **Writes** use a PostgreSQL transaction at read committed isolation and a transaction-scoped advisory lock for cooperating app writers. The service checks current eligibility, existing active loans and item availability under that boundary. A single commit persists all borrowings and equipment changes. If the commit acknowledgement may have been lost, refresh and inspect the records before retrying.
+- **Schema** uses `Students`, `Equipment` and `Borrowings`. Foreign keys preserve history, unique indexes protect normalized student and equipment IDs, and a partial unique index prevents two active loans for one physical item. The app limits each student to three active items in total.
+- **Availability and eligibility** are maintained through their use cases. New equipment is available, and new students start eligible. Returning a loan keeps its history.
+
+
+```powershell
+git log --graph --oneline --all
+```
+
+
+----------
+
+
+## LABORATORY ACTIVITY 3
 
 ### Schema
 #### STUDENTS
@@ -231,7 +175,6 @@ Normalization check (1NF -> 2NF -> 3NF)
            integer Status
        }
 ```
-      
 
 ### SQLite and EF Core
 SQLite was added via the Microsoft.EntityFrameworkCore.Sqlite NuGet package on
@@ -346,70 +289,163 @@ equipment.
    Desktop UI would remain exactly as they are.
 
 
-   ----------
+----------
 
 
-## Laboratory Activity 4 Documentation
+## LABORATORY ACTIVITY 2
 
-The Avalonia desktop app uses PostgreSQL for the equipment catalog, student and equipment management, single and batch checkout, returns, and borrowing search and history.
+EquipmentBorrowing.Desktop is the presentation layer added on top of the Laboratory
+Activity 1 architecture. It contains Views (XAML), ViewModels, and the application's
+composition root (App.axaml.cs). It references Application and Infrastructure, but
+Domain and Application remain fully independent of Avalonia.Neither project
+references any Avalonia package.
 
-### 1. Prerequisites
+### Updated Architecture
 
-- Windows, .NET 10 SDK, and Git. Visual Studio is optional when using the CLI.
-- Local PostgreSQL with the server running. pgAdmin can be used to create the database, inspect records, and collect evidence.
-- EF CLI 10.0.12. Run `dotnet ef --version`. For a fresh install, run `dotnet tool install --global dotnet-ef --version 10.0.12`. If an older global tool is installed, use `dotnet tool update --global dotnet-ef --version 10.0.12`.
+    Avalonia View
+          |
+          | Binding / Command
+          v
+      ViewModel
+          |
+          | Application Operation
+          v
+    Application Service
+          |
+          +---------> Domain
+          |
+          v
+    Repository Interface
+          ^
+          |
+    Infrastructure Implementation
 
-### 2. Configure the local database
+### Borrow Equipment Flow
 
-1. In pgAdmin, create a login role `lab4_app` with a local password and **Can login?** enabled. Create `equipment_borrowing_lab4` with that role as owner. The examples use localhost and port 5432.
-2. Open PowerShell in the folder with `EquipmentBorrowing.slnx`. Run this block and enter the role’s password when prompted. Keep passwords and configured connection strings out of Git and screenshots.
+The user selects a student and equipment on the Equipment view and presses "Borrow
+Equipment." This triggers EquipmentViewModel's BorrowCommand, which collects the
+selected student, equipment, and return date and calls
+BorrowEquipmentService.ExecuteAsync; the same service built in Laboratory Activity 1,
+unmodified. The service checks all six borrowing rules against the repositories and
+returns a BorrowingResult. The ViewModel reads that result and updates StatusMessage
+and reloads the equipment list; it never evaluates the rules itself.
 
-```powershell
-$credential = Get-Credential -UserName lab4_app -Message 'Local PostgreSQL login'
-$builder = [System.Data.Common.DbConnectionStringBuilder]::new()
-$builder['Host'] = 'localhost'
-$builder['Port'] = 5432
-$builder['Database'] = 'equipment_borrowing_lab4'
-$builder['Username'] = $credential.UserName
-$builder['Password'] = $credential.GetNetworkCredential().Password
-$env:EQUIPMENT_BORROWING_DB = $builder.ConnectionString
-```
+### Return Equipment Flow
 
-3. Keep this terminal open for the remaining commands. Repeat the configuration in each new terminal that needs to run the app or EF CLI.
+The user selects an active borrowing on the Borrowings view and presses "Return
+Equipment." BorrowingsViewModel's ReturnCommand calls ReturnEquipmentService.ExecuteAsync
+with the selected borrowing's student and equipment ids. The service locates the active
+borrowing, marks it returned, marks the equipment available again, and persists both
+changes through their repositories. The ViewModel then reloads both the borrowings list
+and (indirectly, on next visit) the equipment list to reflect the updated state.
 
-### 3. Build, migrate, and run
+### Architectural Reflection
 
-```powershell
-dotnet restore
-dotnet build
-dotnet ef database update --project src/EquipmentBorrowing.Infrastructure --startup-project src/EquipmentBorrowing.Desktop
-```
+1. **Why should the View not call a repository directly?**
+   The View only knows how to display and collect data — it has no way to judge whether
+   an operation is valid. Calling a repository directly would let the interface bypass
+   every business rule the Application layer exists to enforce.
 
-1. In pgAdmin, refresh **Schemas → public → Tables** under `equipment_borrowing_lab4`. Confirm the three application tables and `__EFMigrationsHistory` are present.
-2. Optional initial data. Open a Query Tool on `equipment_borrowing_lab4` and run [lab4-seed.sql](docs/lab4-seed.sql). The script skips records whose normalized identifiers already exist. You can also register records in the app.
-3. Launch the app from the configured PowerShell terminal.
+2. **Why should business rules not be implemented in the ViewModel?**
+   The ViewModel's job is presentation state and coordination, not decision-making.
+   Rules living in two places (Application and ViewModel) would drift out of sync, and
+   any other future entry point (a web API, a different UI) would have to duplicate them.
 
-```powershell
-dotnet run --project src/EquipmentBorrowing.Desktop/EquipmentBorrowing.Desktop.csproj
-```
+3. **What is the responsibility of the ViewModel?**
+   Holding presentation state, exposing observable properties and commands, performing
+   input-shape validation, and forwarding valid requests to Application services —
+   nothing more.
 
-If the catalog shows a database load failure, confirm PostgreSQL is running, the details above match your local database, and `Test-Path Env:EQUIPMENT_BORROWING_DB` returns `True` in the launching terminal. Verify the existing rows in pgAdmin before changing setup or sample data.
+4. **Why can the existing Application layer work without knowing Avalonia is being used?**
+   Application depends only on Domain and on its own repository interfaces, both of
+   which are UI-agnostic. Avalonia is a detail of how input is collected and results are
+   displayed, not a detail the business logic needs to know about.
 
-### 4. Architecture and integrity
+5. **What advantage comes from registering dependencies in one composition point?**
+   Every concrete implementation is chosen in exactly one place. Swapping in-memory
+   repositories for something else later means changing App.axaml.cs, not every
+   ViewModel that happens to use them.
 
-- **Layering** follows Avalonia View → MVVM ViewModel → `Lab4Service` → repository interfaces → `Lab4Repository` and EF Core → PostgreSQL. The ViewModels run commands and present status. Startup registers the context factory in `App.axaml.cs`.
-- **Context lifetime** uses a new asynchronously disposed context per repository read or write. The long-lived Desktop ViewModel and repository share a factory. Listing and history queries await database work.
-- **Writes** use a PostgreSQL transaction at read committed isolation and a transaction-scoped advisory lock for cooperating app writers. The service checks current eligibility, existing active loans and item availability under that boundary. A single commit persists all borrowings and equipment changes. If the commit acknowledgement may have been lost, refresh and inspect the records before retrying.
-- **Schema** uses `Students`, `Equipment` and `Borrowings`. Foreign keys preserve history, unique indexes protect normalized student and equipment IDs, and a partial unique index prevents two active loans for one physical item. The app limits each student to three active items in total.
-- **Availability and eligibility** are maintained through their use cases. New equipment is available, and new students start eligible. Returning a loan keeps its history.
-
-
-```powershell
-git log --graph --oneline --all
-```
+6. **If SQLite replaced the in-memory repository later, what stays unchanged?**
+   Every View, every ViewModel, and every Application service. Only the Infrastructure
+   project gains new repository implementations, and the composition root registers
+   those instead — the same story as Laboratory Activity 1's reflection answer #2.
 
 
-   ----------
+----------
+
+
+## LABORATORY ACTIVITY 1
+
+### 1. Solution Structure
+- **Domain** – Core business concepts (Student, Equipment, Borrowing, BorrowingStatus) and the
+  rules that belong to a single concept (e.g. equipment cannot be marked borrowed twice).
+- **Application** – Use cases/orchestration (e.g. BorrowEquipmentService) and the repository
+  interfaces (contracts) the use cases depend on.
+- **Infrastructure** – Concrete, swappable implementations of those contracts. Currently
+  in-memory; could become SQLite/PostgreSQL/file-based later without changing Domain or
+  Application.
+- **Tests** – Automated verification of domain rules and application service behavior.
+
+**Development approach:** this solution was built domain-by-domain — Student was completed
+end-to-end (domain class, repository interface, in-memory repository) before Equipment was
+started, and Equipment was completed end-to-end before Borrowing. BorrowEquipmentService was
+implemented last, as the point where all three domain concepts come together, rather than
+building every layer across all concepts before any of them worked.
+
+### 2. Dependency Direction
+
+    ConsoleDemo (composition root / future Avalonia UI)
+              |
+              v
+         Application
+           |      ^
+           v      |
+         Domain   |
+                  |
+         Infrastructure
+
+Domain depends on nothing. Application depends only on Domain. Infrastructure depends on
+Domain and Application (it implements Application's interfaces). The composition root
+(ConsoleDemo today, later the UI) is the only place that knows about Infrastructure directly.
+
+### 3. Use Case Mapping
+
+Actor: Student
+Use Case: Borrow Equipment
+Application Service: BorrowEquipmentService
+Domain Objects Used: Student, Equipment, Borrowing, BorrowingStatus
+Repository Interfaces Used: IStudentRepository, IEquipmentRepository, IBorrowingRepository
+Infrastructure Implementations Used: InMemoryStudentRepository, InMemoryEquipmentRepository,
+InMemoryBorrowingRepository
+
+### 4. Reflection
+
+1. **Why depend on a repository interface instead of a database implementation directly?**
+   Because the service's job is business logic, not data access technology. Depending on an
+   interface means the service can be tested with fakes, and the storage technology can change
+   without touching a single line of the service.
+
+2. **Which parts could remain unchanged if SQLite were added later?**
+   Domain and Application in their entirety — only Infrastructure would gain a new
+   SqliteEquipmentRepository (etc.), and the composition root would swap which concrete class
+   it hands to the service constructor.
+
+3. **Which project would eventually contain Avalonia Views?**
+   A new UI project (e.g. EquipmentBorrowing.Desktop) that references Application (to call
+   services) — it would replace/extend today's ConsoleDemo as the composition root.
+
+4. **Should an Avalonia button directly execute database queries? Why or why not?**
+   No. That would collapse all the layering above: the UI would become coupled to a specific
+   storage technology and business rules would leak into UI event handlers, making the rules
+   untestable and unreusable from any other entry point (e.g. a future API).
+
+5. **What represents the actual business operation requested by the actor?**
+   BorrowEquipmentService.ExecuteAsync — everything else (Domain, repositories) exists only to
+   support that one orchestrated operation.
+
+
+----------
 
 
 # PRE-DEVELOPMENT ANALYSIS

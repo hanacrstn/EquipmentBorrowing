@@ -1,0 +1,12 @@
+Request finished HTTP/1.1 GET http://127.0.0.1:50921/api/v1/equipment - 200 - application/json;+charset=utf-8 2.6587ms
+Request finished HTTP/1.1 GET http://127.0.0.1:50921/api/v1/equipment - 200 - application/json;+charset=utf-8 12.6669ms
+Request finished HTTP/1.1 GET http://127.0.0.1:50921/api/v1/equipment/8/borrowings - 200 - application/json;+charset=utf-8 5.0831ms
+Request finished HTTP/1.1 GET http://127.0.0.1:50921/api/v1/students - 200 - application/json;+charset=utf-8 8.0105ms
+Request finished HTTP/1.1 GET http://127.0.0.1:50921/api/v1/equipment - 200 - application/json;+charset=utf-8 9.4238ms
+Request finished HTTP/1.1 GET http://127.0.0.1:50921/openapi/v1.json - 200 34151 application/json 132.1503ms
+Request finished HTTP/1.1 GET http://127.0.0.1:50921/api/v1/equipment - 500 - application/json;+charset=utf-8 3038.6063ms
+Request finished HTTP/1.1 POST http://127.0.0.1:50921/api/v1/students - 500 - application/json;+charset=utf-8 2148.3837ms
+Request finished HTTP/1.1 GET http://127.0.0.1:50921/api/v1/students - 500 - application/json;+charset=utf-8 2078.2677ms
+Request finished HTTP/1.1 GET http://127.0.0.1:50921/api/v1/students - 500 - application/json;+charset=utf-8 2025.0757ms
+Request finished HTTP/1.1 GET http://127.0.0.1:50921/openapi/v1.json - 200 34151 application/json 141.2974ms
+Request finished HTTP/1.1 GET http://127.0.0.1:50921/api/v1/students/5 - 200 - application/json;+charset=utf-8 1068.6197ms

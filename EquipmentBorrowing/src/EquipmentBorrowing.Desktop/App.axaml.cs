@@ -1,8 +1,8 @@
-﻿using Avalonia.Controls.ApplicationLifetimes;
+using System;
+using System.Net.Http;
+using EquipmentBorrowing.Desktop.Services;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
-using EquipmentBorrowing.Application.Services;
-using EquipmentBorrowing.Infrastructure.Persistence;
-using EquipmentBorrowing.Infrastructure.Repositories;
 using EquipmentBorrowing.Desktop.ViewModels;
 using EquipmentBorrowing.Desktop.Views;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,10 +18,13 @@ public partial class App : Avalonia.Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var services = new ServiceCollection();
-            services.AddDbContextFactory<EquipmentBorrowingDbContext>(options =>
-                EquipmentBorrowingDbContextFactory.Configure(options));
-            services.AddSingleton<ILab4Repository, Lab4Repository>();
-            services.AddSingleton<Lab4Service>();
+            var root = Environment.GetEnvironmentVariable("EQUIPMENT_BORROWING_API_URL") ?? "http://localhost:5085";
+            services.AddSingleton(_ => new HttpClient
+            {
+                BaseAddress = new Uri(root.TrimEnd('/') + "/api/v1/"),
+                Timeout = TimeSpan.FromSeconds(15)
+            });
+            services.AddSingleton<EquipmentBorrowingApiClient>();
             services.AddSingleton<Lab4ViewModel>();
             var provider = services.BuildServiceProvider();
             desktop.Exit += (_, _) => provider.Dispose();

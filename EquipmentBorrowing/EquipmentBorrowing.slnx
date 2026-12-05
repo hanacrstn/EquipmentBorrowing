@@ -1,4 +1,8 @@
 <Solution>
+  <Folder Name="/src/">
+    <Project Path="src/EquipmentBorrowing.Api.Contracts/EquipmentBorrowing.Api.Contracts.csproj" />
+    <Project Path="src/EquipmentBorrowing.Api/EquipmentBorrowing.Api.csproj" />
+  </Folder>
   <Project Path="src/EquipmentBorrowing.Application/EquipmentBorrowing.Application.csproj" />
   <Project Path="src/EquipmentBorrowing.ConsoleDemo/EquipmentBorrowing.ConsoleDemo.csproj" />
   <Project Path="src/EquipmentBorrowing.Desktop/EquipmentBorrowing.Desktop.csproj" Id="d292a31e-8d43-43c1-9a58-de5e56dbfef9" />

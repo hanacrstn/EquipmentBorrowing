@@ -1,4 +1,4 @@
-﻿using EquipmentBorrowing.Application.Services;
+using EquipmentBorrowing.Application.Services;
 using EquipmentBorrowing.Domain;
 using EquipmentBorrowing.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -38,11 +38,11 @@ public sealed partial class Lab4Repository : ILab4Repository
         }
         catch (Exception ex) when (ex is NpgsqlException or TimeoutException)
         {
-            throw new Lab4Problem("Database load failed. Check the connection, then retry.");
+            throw new Lab4Problem("Database load failed. Check the connection, then retry.", kind: Lab4Error.Persistence);
         }
     }
 
-    public async Task<string> WriteAsync(Func<ILab4WriteSession, Task<string>> action)
+    public async Task<T> WriteAsync<T>(Func<ILab4WriteSession, Task<T>> action)
     {
         var committing = false;
         try
@@ -62,7 +62,7 @@ public sealed partial class Lab4Repository : ILab4Repository
         }
         catch (DbUpdateConcurrencyException)
         {
-            throw new Lab4Problem("The record changed. Review the refreshed data.", refresh: true);
+            throw new Lab4Problem("The record changed. Review the refreshed data.", refresh: true, kind: Lab4Error.Conflict);
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException pg)
         {
@@ -81,22 +81,22 @@ public sealed partial class Lab4Repository : ILab4Repository
             if (committing)
                 throw UnknownCommit();
             throw new Lab4Problem("Database write failed. Restore the connection, then refresh before retrying.",
-                refresh: true);
+                refresh: true, kind: Lab4Error.Persistence);
         }
     }
 
     private static Lab4Problem UnknownCommit() => new(
         "Commit outcome is unknown. Reconnect and refresh. Review the records before deciding whether to retry.",
-        unknown: true);
+        unknown: true, kind: Lab4Error.Persistence);
 
     private static Lab4Problem DatabaseRejection(PostgresException ex) => ex.ConstraintName switch
     {
-        "UX_Students_Number" => new Lab4Problem("That student number already exists."),
-        "UX_Equipment_Identifier" => new Lab4Problem("That equipment identifier already exists."),
+        "UX_Students_Number" => new Lab4Problem("That student number already exists.", kind: Lab4Error.Conflict),
+        "UX_Equipment_Identifier" => new Lab4Problem("That equipment identifier already exists.", kind: Lab4Error.Conflict),
         "UX_Borrowings_ActiveItem" => new Lab4Problem(
-            "An item was already issued. Review the refreshed list.", refresh: true),
+            "An item was already issued. Review the refreshed list.", refresh: true, kind: Lab4Error.Conflict),
         _ => new Lab4Problem("PostgreSQL rejected the write. No request changes were saved.",
-            refresh: true)
+            refresh: true, kind: Lab4Error.Persistence)
     };
 
     private sealed partial class Session : ILab4WriteSession

@@ -1,0 +1,23 @@
+Failed executing DbCommand (32ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+SELECT "MigrationId", "ProductVersion"
+FROM "__EFMigrationsHistory"
+ORDER BY "MigrationId";
+Acquiring an exclusive lock for migration application. See https://aka.ms/efcore-docs-migrations-lock for more information if this takes too long.
+Applying migration '20261120105400_InitialPostgres'.
+Done.
+GET /api/v1/students 200 [{'id': 1, 'studentNumber': 'ST-100', 'fullName': 'Ada Cruz', 'contact': None, 'isEligible': True}, {'id': 2, 'studentNumber': 'ST-200', 'fullName': 'Ben Diaz', 'contact': None, 'isEligible': False}, {'id': 3, 'studentNumber': 'ST-300', 'fullName': 'Cara Lim', 'contact': None, 'isEligible': True}, {'id': 4, 'studentNumber': 'ST-400', 'fullName': 'Dani Ong', 'contact': None, 'isEligible': True}]
+GET /api/v1/equipment?available=true 200 [{'id': 2, 'equipmentCode': 'EQ-002', 'name': 'Laptop', 'description': None, 'isAvailable': True}, {'id': 3, 'equipmentCode': 'EQ-003', 'name': 'Projector', 'description': None, 'isAvailable': True}, {'id': 7, 'equipmentCode': 'EQ-007', 'name': 'Speaker', 'description': None, 'isAvailable': True}, {'id': 6, 'equipmentCode': 'EQ-006', 'name': 'Tripod', 'description': None, 'isAvailable': True}]
+POST /api/v1/checkout-requests 500 {'code': 'database_error', 'message': 'PostgreSQL rejected the write. No request changes were saved.'}
+T05 before: 4
+EQ-002|t
+EQ-006|t
+ T05 after: 4
+EQ-002|t
+EQ-006|t
+ Witness: 1|t
+
+POST /api/v1/checkout-requests 201 {'borrowings': [{'id': 'dcb6a5b9-bea7-4b9b-bfe6-07d4d0a33d2b', 'studentId': 4, 'equipmentId': 2, 'borrowedDate': '2026-12-04', 'expectedReturnDate': '2026-12-06', 'returnedDate': None, 'status': 'Active', 'studentName': None, 'studentNumber': None, 'equipmentName': None, 'equipmentCode': None}, {'id': 'f6b1e849-2218-46fb-ab0d-6947abb09ea3', 'studentId': 4, 'equipmentId': 6, 'borrowedDate': '2026-12-04', 'expectedReturnDate': '2026-12-06', 'returnedDate': None, 'status': 'Active', 'studentName': 
+POST /api/v1/borrowings/dcb6a5b9-bea7-4b9b-bfe6-07d4d0a33d2b/return 200 {'id': 'dcb6a5b9-bea7-4b9b-bfe6-07d4d0a33d2b', 'studentId': 4, 'equipmentId': 2, 'borrowedDate': '2026-12-04', 'expectedReturnDate': '2026-12-06', 'returnedDate': '2026-12-04', 'status': 'Returned', 'studentName': None, 'studentNumber': None, 'equipmentName': None, 'equipmentCode': None}
+POST /api/v1/borrowings/dcb6a5b9-bea7-4b9b-bfe6-07d4d0a33d2b/return 409 {'code': 'conflict', 'message': 'This borrowing was already returned.'}
+GET /api/v1/students/4/borrowings 200 [{'id': 'dcb6a5b9-bea7-4b9b-bfe6-07d4d0a33d2b', 'studentId': 4, 'equipmentId': 2, 'borrowedDate': '2026-12-04', 'expectedReturnDate': '2026-12-06', 'returnedDate': '2026-12-04', 'status': 'Returned', 'studentName': 'Dani Ong', 'studentNumber': 'ST-400', 'equipmentName': 'Laptop', 'equipmentCode': 'EQ-002'}, {'id': 'f6b1e849-2218-46fb-ab0d-6947abb09ea3', 'studentId': 4, 'equipmentId': 6, 'borrowedDate': '2026-12-04', 'expectedReturnDate': '2026-12-06', 'returnedDate': None, 'status': 'Active', 's
+SMOKE AND CONTROLLED ROLLBACK PASSED
