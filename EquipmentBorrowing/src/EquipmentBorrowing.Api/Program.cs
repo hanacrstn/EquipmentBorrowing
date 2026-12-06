@@ -10,6 +10,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDbContextFactory<EquipmentBorrowingDbContext>(
     EquipmentBorrowingDbContextFactory.Configure);
 builder.Services.AddSingleton<ILab4Repository, Lab4Repository>();
+if (builder.Environment.IsEnvironment("Lab6Verification"))
+    builder.Services.AddSingleton<TimeProvider>(new VerificationClock());
 builder.Services.AddSingleton<Lab4Service>();
 builder.Services.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = true);
 builder.Services.ConfigureHttpJsonOptions(o =>
@@ -66,3 +68,10 @@ app.MapGet("/openapi/v1.json", () =>
     Results.File(Path.Combine(AppContext.BaseDirectory, "openapi-v1.json"), "application/json"));
 ApiEndpoints.Map(app.MapGroup("/api/v1"));
 app.Run();
+
+// Activated only by the isolated regression host.
+internal sealed class VerificationClock : TimeProvider
+{
+    public override DateTimeOffset GetUtcNow() => new(2026, 11, 10, 12, 0, 0, TimeSpan.Zero);
+    public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
+}

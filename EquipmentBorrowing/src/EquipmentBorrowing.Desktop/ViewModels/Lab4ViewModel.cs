@@ -195,6 +195,8 @@ public sealed partial class Lab4ViewModel : ObservableObject
             return;
 
         Busy = true;
+        FeedbackSuccess = false;
+        FeedbackFailure = false;
         Feedback = "Loading or saving…";
         try
         {
