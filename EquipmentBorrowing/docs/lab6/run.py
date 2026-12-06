@@ -1,7 +1,7 @@
 """Run from the solution folder. Each invocation owns its PostgreSQL cluster."""
 import os
 import pathlib
-import shutil
+import sys
 import socket
 import subprocess
 import tempfile
@@ -25,7 +25,9 @@ flags = ["-h", "127.0.0.1", "-p", port, "-U", "lab6"]
 env.update(LAB6_ROOT=str(root), LAB6_PORT=port, LAB6_API_PORT=free_port(),
            EQUIPMENT_BORROWING_DB=f"Host=127.0.0.1;Port={port};Database={db};Username=lab6;Pooling=false;Timeout=3")
 run("dotnet", "build", "EquipmentBorrowing.slnx", "-m:1", "-p:NuGetAudit=false")
-with tempfile.TemporaryDirectory(prefix="lab6-") as temp:
+results = root / "TestResults"
+results.mkdir(exist_ok=True)
+with tempfile.TemporaryDirectory(prefix="lab6-", dir=results) as temp:
     data = pathlib.Path(temp) / "data"
     run(pg / "initdb", "-D", data, "-U", "lab6", "-A", "trust", "--encoding=UTF8", "--no-locale")
     with open(pathlib.Path(temp) / "server.log", "w") as log:
@@ -40,8 +42,12 @@ with tempfile.TemporaryDirectory(prefix="lab6-") as temp:
             run(pg / "createdb", *flags, db)
             run("dotnet", "ef", "database", "update", "--project", "src/EquipmentBorrowing.Infrastructure",
                 "--startup-project", "src/EquipmentBorrowing.Api", "--no-build")
-            run("dotnet", "test", "tests/EquipmentBorrowing.Tests", "--no-build", "--logger",
-                "trx;LogFileName=lab6.trx", "--results-directory", str(root / "TestResults"))
+            if "--manual" in sys.argv:
+                from manual import observe
+                observe(root, pg, flags, db, env)
+            else:
+                run("dotnet", "test", "tests/EquipmentBorrowing.Tests", "--no-build", "--logger",
+                    "trx;LogFileName=lab6.trx", "--results-directory", str(root / "TestResults"))
         finally:
             if server.poll() is None:
                 run(pg / "pg_ctl", "-D", data, "-m", "fast", "-w", "stop")

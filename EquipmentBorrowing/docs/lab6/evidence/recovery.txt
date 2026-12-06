@@ -1,0 +1,21 @@
+E04_Rollback
+POST checkout-requests => 500 {"code":"database_error","message":"PostgreSQL rejected the write. No request changes were saved."}
+Second-insert witness=1:true; fresh active S4 loans=0, E2 available=True, E6 available=True
+
+E07_TransportAndCommitOutcome
+Unreachable API: No HTTP response from the API. Check the connection and refresh before retrying.
+Reachable failure: Server error (HTTP 500). PostgreSQL rejected the write. No request changes were saved.
+No HTTP response. The outcome is unknown. Reconnect and refresh to check whether the change was saved.
+Fresh read after acknowledgement loss: active S4 loans=1, E2 available=False, transmitted writes=1
+
+E08_FreshStateAndRestart
+POST students => 201 {"id":5,"studentNumber":"ST-500","fullName":"Persistence Student","contact":null,"isEligible":true}
+POST equipment => 201 {"id":8,"equipmentCode":"EQ-008","name":"Persistence Item","description":null,"isAvailable":true}
+POST borrowings => 201 {"id":"09812245-515d-4e31-9316-535a69ddec8e","studentId":5,"equipmentId":8,"borrowedDate":"2026-11-10","expectedReturnDate":"2026-11-12","returnedDate":null,"status":"Active","studentName":null,"studentNumber":null,"equipmentName":null,"equipmentCode":null}
+Fresh issued row: ST-500|EQ-008|0|f
+POST borrowings/09812245-515d-4e31-9316-535a69ddec8e/return => 200 {"id":"09812245-515d-4e31-9316-535a69ddec8e","studentId":5,"equipmentId":8,"borrowedDate":"2026-11-10","expectedReturnDate":"2026-11-12","returnedDate":"2026-11-10","status":"Returned","studentName":null,"studentNumber":null,"equipmentName":null,"equipmentCode":null}
+Fresh returned row: ST-500|EQ-008|1|t|2026-11-10
+GET students/5 => 200 {"id":5,"studentNumber":"ST-500","fullName":"Persistence Student","contact":null,"isEligible":true}
+GET equipment/8 => 200 {"id":8,"equipmentCode":"EQ-008","name":"Persistence Item","description":null,"isAvailable":true}
+GET borrowings/09812245-515d-4e31-9316-535a69ddec8e => 200 {"id":"09812245-515d-4e31-9316-535a69ddec8e","studentId":5,"equipmentId":8,"borrowedDate":"2026-11-10","expectedReturnDate":"2026-11-12","returnedDate":"2026-11-10","status":"Returned","studentName":"Persistence Student","studentNumber":"ST-500","equipmentName":"Persistence Item","equipmentCode":"EQ-008"}
+

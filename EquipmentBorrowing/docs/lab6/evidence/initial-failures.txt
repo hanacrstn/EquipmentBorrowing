@@ -1,0 +1,16 @@
+Initial full suite
+EquipmentBorrowing.Tests.Lab6.Scenarios.E07_TransportAndCommitOutcome
+Assert.Contains() Failure: Sub-string not found
+String:    "No HTTP response from the API. Check the "···
+Not found: "unknown"
+No HTTP response from the API. Check the connection and refresh before retrying.
+
+Focused retest after feedback wording change
+EquipmentBorrowing.Tests.Lab6.Scenarios.E07_TransportAndCommitOutcome
+Assert.False() Failure
+Expected: False
+Actual:   True
+Unreachable API: No HTTP response from the API. Check the connection and refresh before retrying.
+No HTTP response. The outcome is unknown. Reconnect and refresh to check whether the change was saved.
+Fresh read after acknowledgement loss: active S4 loans=1, E2 available=False, transmitted writes=1
+
