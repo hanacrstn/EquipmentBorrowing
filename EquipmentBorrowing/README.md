@@ -1,6 +1,24 @@
 # Equipment Borrowing System Documentation
-## **Laboratory Activities:** 5, 4, 3, 2, & 1
+## **Laboratory Activities:** 6, 5, 4, 3, 2, & 1
 ## **Pair:** Wendell Hope Pasquil & Hannah Christine Rapal - BSIT3C
+
+
+----------
+
+
+## Laboratory Activity 6
+
+**Wendell Hope Pasquil and Hannah Christine Rapal** continued the submitted Lab 5 application. The Lab 5 tag resolves to commit `34ce59a841d6d3ad37b0a02680cbf32d8bae5c0f`. Lab 6 exercises the real API, desktop HTTP client and disposable PostgreSQL database. [Execution and defects](docs/lab6/verification.md) · [Traceability](docs/lab6/traceability.md) · [Human verification](docs/lab6/manual-acceptance.md)
+
+### Run the automated tests on Windows
+
+1. Install the .NET 10 SDK, Python 3 and PostgreSQL 18 with the command-line tools. In PowerShell, check `dotnet --version`, `python --version` and `dotnet ef --version`. If the EF tool is missing, run `dotnet tool install --global dotnet-ef --version "10.*"`.
+2. Open PowerShell in the **EquipmentBorrowing** folder containing **EquipmentBorrowing.slnx**. Use your standard Windows user account. PostgreSQL defaults to `C:\Program Files\PostgreSQL\18\bin`. For a different installation, set `$env:PGBIN` to its bin directory.
+3. Run `python docs/lab6/run.py`. The runner builds the solution, creates a private cluster and database, applies the existing migration and runs xUnit. It waits for completion and shuts the test server down. No existing database credentials are needed. A failing test makes the command exit with an error.
+4. Read the terminal totals or open `TestResults/lab6.trx` in Visual Studio. Each scenario resets the fixture. The automated API clock and seed use November 10, 2026 as D. The supervised desktop helper runs with the ordinary local clock.
+5. For the two human checks, run `python docs/lab6/run.py --manual` and follow the [observation worksheet](docs/lab6/manual-acceptance.md).
+
+**Acknowledgement.** ChatGPT assisted with test implementation, diagnosis and documentation.
 
 
 ----------

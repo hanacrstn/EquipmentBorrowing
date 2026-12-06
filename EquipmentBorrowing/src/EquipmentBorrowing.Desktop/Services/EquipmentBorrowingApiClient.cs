@@ -121,8 +121,9 @@ public sealed class EquipmentBorrowingApiClient(HttpClient http)
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
-            throw new Lab4Problem("No HTTP response from the API. Check the connection and refresh before retrying.",
-                unknown: method != HttpMethod.Get);
+            if (method != HttpMethod.Get)
+                throw new Lab4Problem("No HTTP response. The outcome is unknown. Reconnect and refresh to check whether the change was saved.", unknown: true);
+            throw new Lab4Problem("No HTTP response from the API. Check the connection and refresh before retrying.");
         }
         catch (JsonException)
         {

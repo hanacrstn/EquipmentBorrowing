@@ -6,7 +6,13 @@ public sealed partial class Lab4Service
 {
     private readonly ILab4Repository repository;
 
-    public Lab4Service(ILab4Repository repository) => this.repository = repository;
+    private readonly TimeProvider clock;
+
+    public Lab4Service(ILab4Repository repository, TimeProvider? clock = null)
+    {
+        this.repository = repository;
+        this.clock = clock ?? TimeProvider.System;
+    }
     public Task<IReadOnlyList<StudentRow>> StudentsAsync() => repository.StudentsAsync();
     public Task<IReadOnlyList<ItemRow>> EquipmentAsync(bool onlyAvailable = false) =>
         repository.EquipmentAsync(onlyAvailable);

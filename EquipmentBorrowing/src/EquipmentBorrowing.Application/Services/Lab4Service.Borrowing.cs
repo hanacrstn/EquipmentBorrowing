@@ -22,7 +22,7 @@ public sealed partial class Lab4Service
 
         return repository.WriteAsync(async session =>
         {
-            var checkout = DateOnly.FromDateTime(DateTime.Today);
+            var checkout = DateOnly.FromDateTime(clock.GetLocalNow().Date);
             if (due is null || due.Value <= checkout)
                 throw new Lab4Problem("Expected return must be later than checkout.");
 
@@ -73,7 +73,7 @@ public sealed partial class Lab4Service
                 ?? throw new Lab4Problem("The borrowing is missing. Select again.", refresh: true, kind: Lab4Error.Missing);
             if (borrowing.Status != BorrowingStatus.Active)
                 throw new Lab4Problem("This borrowing was already returned.", refresh: true, kind: Lab4Error.Conflict);
-            var today = DateOnly.FromDateTime(DateTime.Today);
+            var today = DateOnly.FromDateTime(clock.GetLocalNow().Date);
             if (today < borrowing.DateBorrowed)
                 throw new Lab4Problem("Today's date precedes checkout. Check the system clock.");
 
